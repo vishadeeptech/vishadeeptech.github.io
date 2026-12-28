@@ -2379,9 +2379,21 @@
         drawer.classList.remove('open');
         btn.setAttribute('aria-expanded', 'false');
       }
+      /* ================= SPA TAB SWITCHING + URL HASH ROUTING ================= */
+      const VALID_TABS = ['home', 'projects', 'about', 'careers'];
 
-      /* ================= SPA TAB SWITCHING ================= */
-      window.switchTab = function (tabName) {
+      function updateUrlHash(hashVal) {
+        if (window.location.hash !== '#' + hashVal) {
+          if (history.replaceState) {
+            history.pushState(null, '', '#' + hashVal);
+          } else {
+            window.location.hash = hashVal;
+          }
+        }
+      }
+
+      window.switchTab = function (tabName, skipHash) {
+        if (VALID_TABS.indexOf(tabName) === -1) tabName = 'home';
         currentTab = tabName;
         closeMobileMenu();
 
@@ -2397,10 +2409,15 @@
           btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
         });
 
+        if (!skipHash) {
+          const hashTarget = (tabName === 'careers' && currentSubTab === 'hire') ? 'hire' : tabName;
+          updateUrlHash(hashTarget);
+        }
+
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
 
-      window.switchSubTab = function (subName) {
+      window.switchSubTab = function (subName, skipHash) {
         currentSubTab = subName;
         const isWf = subName === 'workforce';
 
@@ -2411,12 +2428,37 @@
 
         document.getElementById('subpanel-workforce').classList.toggle('active', isWf);
         document.getElementById('subpanel-hire').classList.toggle('active', !isWf);
+
+        if (!skipHash && currentTab === 'careers') {
+          updateUrlHash(isWf ? 'careers' : 'hire');
+        }
       };
 
       window.openClientInquiry = function () {
-        switchTab('careers');
-        switchSubTab('hire');
+        switchSubTab('hire', true);
+        switchTab('careers', true);
+        updateUrlHash('hire');
       };
+
+      function syncRouteFromHash() {
+        const raw = (window.location.hash || '#home').replace('#', '').toLowerCase();
+        if (raw === 'hire') {
+          switchSubTab('hire', true);
+          switchTab('careers', true);
+        } else if (raw === 'careers') {
+          switchSubTab('workforce', true);
+          switchTab('careers', true);
+        } else if (VALID_TABS.indexOf(raw) !== -1) {
+          switchTab(raw, true);
+        } else {
+          switchTab('home', true);
+        }
+      }
+
+      window.addEventListener('hashchange', syncRouteFromHash);
+      window.addEventListener('popstate', syncRouteFromHash);
+      syncRouteFromHash();
+
 
       /* ================= BILINGUAL ENGINE (EN | हिंदी) ================= */
       window.setLanguage = function (lang) {
